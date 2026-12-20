@@ -7,7 +7,7 @@
 #   cp dist/mcp-netbox_linux_arm64_v8.0/mcp-netbox mcp-netbox-linux-arm64
 #   docker buildx build --platform linux/amd64,linux/arm64 -t image:tag .
 
-FROM alpine:3.24 AS base
+FROM alpine:3.25 AS base
 # ca-certificates is intentionally unpinned (hadolint DL3018): the base tag
 # `alpine:3.24` is already pinned (DL3006 satisfied), and hard-pinning the apk
 # package version against the moving 3.24 point-release tag would break the build
