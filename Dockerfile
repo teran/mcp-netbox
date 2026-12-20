@@ -8,6 +8,11 @@
 #   docker buildx build --platform linux/amd64,linux/arm64 -t image:tag .
 
 FROM alpine:3.24 AS base
+# ca-certificates is intentionally unpinned (hadolint DL3018): the base tag
+# `alpine:3.24` is already pinned (DL3006 satisfied), and hard-pinning the apk
+# package version against the moving 3.24 point-release tag would break the build
+# on the next index rebuild. This is a system trust-anchor, not application code.
+# hadolint ignore=DL3018
 RUN apk add --no-cache ca-certificates && \
     echo 'nobody:x:65534:65534:nobody:/:/sbin/nologin' > /etc/passwd-minimal
 
