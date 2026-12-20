@@ -9,7 +9,8 @@ on:
       - "**"
 
 jobs:
-  test-and-lint:
+  # Secret scan over git history (appspec C03) — dedicated hard-gate job.
+  gitleaks:
     runs-on: ubuntu-latest
 
     steps:
@@ -23,6 +24,19 @@ jobs:
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
 
+  # Go-based linters share the Go toolchain and run in one job (R07: bound to
+  # `make lint-*` sub-targets). golangci-lint, gosec, govulncheck, go-arch-lint
+  # and checkmake all run via `go run ...@version`, so only golangci-lint (which
+  # must be on PATH) is installed explicitly.
+  lint-go:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7.0.1 # SHA: 9c091bb21b7c1c1d1991bb908d89e4e9dddfe3e0
+        with:
+          fetch-depth: 0
+
       - name: Setup Go
         uses: actions/setup-go@v7.0.0 # SHA: 924ae3a1cded613372ab5595356fb5720e22ba16
         with:
@@ -32,18 +46,59 @@ jobs:
       - name: Install golangci-lint
         run: go install github.com/golangci/golangci-lint/v2/cmd/golangci-lint@v2.15.0
 
+      # golangci-lint (C03GO), gosec (C05GO), govulncheck (C06GO), go-arch-lint
+      # (C07GO) and checkmake (R10 make variant) run via `make lint-*`.
+      - name: Lint Go (golangci + gosec + govulncheck + arch + checkmake)
+        run: make lint-golangci lint-gosec lint-vuln arch lint-checkmake
+
+  # hadolint lints the Dockerfile (appspec C08) via a pinned Docker image; no Go
+  # toolchain needed. Requires a Docker-capable runner (ubuntu-latest).
+  lint-hadolint:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7.0.1 # SHA: 9c091bb21b7c1c1d1991bb908d89e4e9dddfe3e0
+        with:
+          fetch-depth: 0
+
+      - name: Lint Dockerfile (hadolint)
+        run: make lint-hadolint
+
+  # markdownlint lints the Markdown docs (R10) via markdownlint-cli; no Go
+  # toolchain needed. ubuntu-latest ships Node, so npm install suffices.
+  lint-markdownlint:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7.0.1 # SHA: 9c091bb21b7c1c1d1991bb908d89e4e9dddfe3e0
+        with:
+          fetch-depth: 0
+
       - name: Install markdownlint-cli
         run: npm install -g markdownlint-cli@0.50.1
 
-      # `make lint` runs golangci-lint + gosec + govulncheck + go-arch-lint,
-      # plus the conditional linters hadolint (C08, Dockerfile present),
-      # checkmake (R10 make variant) and markdownlint (docs) — all folded into
-      # `make lint` sub-targets behind a single `make <target>` entry point (R07).
-      - name: Lint (golangci + gosec + govulncheck + arch + hadolint + checkmake + markdownlint)
-        run: make lint
+      - name: Lint docs (markdownlint)
+        run: make lint-markdownlint
 
-      # `make test` runs the race-enabled unit suite and enforces the >=95%
-      # coverage gate internally (R07), producing coverage.out for upload.
+  # `make test` runs the race-enabled unit suite and enforces the >=95%
+  # coverage gate internally (R07), producing coverage.out for upload.
+  test:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7.0.1 # SHA: 9c091bb21b7c1c1d1991bb908d89e4e9dddfe3e0
+        with:
+          fetch-depth: 0
+
+      - name: Setup Go
+        uses: actions/setup-go@v7.0.0 # SHA: 924ae3a1cded613372ab5595356fb5720e22ba16
+        with:
+          go-version: "1.27"
+          cache: true
+
       - name: Test with coverage gate
         run: make test
 
