@@ -80,7 +80,7 @@ transport (see [Logging](#logging)).
 
 ## Architecture
 
-```
+```text
 ┌──────────────────┐      MCP (Streamable HTTP)      ┌───────────────────────┐
 │  MCP Client      │  ◄──────────────────────────►   │  mcp-netbox           │
 │  (AI Assistant)  │     Authorization: Bearer <tok>  │  (Go server)          │
@@ -131,7 +131,7 @@ single shared service is passed directly to `RegisterTools`.
 Dependency rules are authored in `.go-arch-lint.yml` and enforced in CI by
 `go-arch-lint check` (C07GO). The direction is:
 
-```
+```text
 domain  ←  application  ←  infrastructure, config, logging  ←  handlers  ←  cmd/server
 ```
 
@@ -158,7 +158,7 @@ The MCP `Server` is shared; only the transport wiring differs.
 |-------------------|-----------------------------------------------------------------|
 | Language          | Go 1.27+                                                        |
 | MCP SDK           | `github.com/modelcontextprotocol/go-sdk` v1.8.0                 |
-| Transport         | Hybrid — Streamable HTTP (MCP spec 2025-03-26+) and STDIO, selected via `-mode http|stdio` (default `stdio`; `TRANSPORT` override) |
+| Transport         | Hybrid — Streamable HTTP (MCP spec 2025-03-26+) and STDIO, selected via `-mode http\|stdio` (default `stdio`; `TRANSPORT` override) |
 | HTTP Router       | `net/http` standard library + middleware pattern                |
 | Tool Registration | `handlers/registration.go` — `RegisterTools()` function         |
 | Logging           | `github.com/sirupsen/logrus` — channel by transport, gated by `LOG_LEVEL`; SDK `slog` wired into logrus |
@@ -216,7 +216,7 @@ Logging uses **logrus**. Enablement follows the launch mode (L02):
 - **Format (L04):** `LOG_FORMAT` — default `text` (logrus text, full absolute
   timestamp) or `json`.
 - **Secrets (L05):** tokens, passwords and credentials are **never** logged. The
-  token is redacted (see [Security](#security--secrets)) and the outbound log
+  token is redacted (see [Security](#security)) and the outbound log
   records only the URL **path** — the authority (host) and any userinfo
   credentials are never written.
 - **Startup banner (L06/B05):** when logging is enabled (always in HTTP mode; in

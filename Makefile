@@ -21,7 +21,14 @@ TAGS_SPACE := $(subst $(comma), ,$(TAGS))
 # the default (true) produces a local snapshot build into dist/.
 SNAPSHOT ?= true
 
-.PHONY: test lint lint-golangci lint-gosec lint-vuln arch build e2e container-image mutation
+.PHONY: all clean test lint lint-golangci lint-gosec lint-vuln arch lint-hadolint lint-checkmake lint-markdownlint build e2e container-image mutation
+
+## all is the default target; runs the full quality suite (lint + test).
+all: lint test
+
+## clean removes build and test artifacts.
+clean:
+	rm -rf dist coverage.out mcp-netbox-linux-amd64 mcp-netbox-linux-arm64
 
 ## test runs the unit suite with the race detector and enforces the >=95% coverage gate.
 test:
@@ -33,8 +40,9 @@ test:
 	fi; \
 	echo "OK: coverage $${COVERAGE}% meets threshold of $(COVERAGE_THRESHOLD)%"
 
-## lint runs the full static-analysis suite (golangci + gosec + govulncheck + arch).
-lint: lint-golangci lint-gosec lint-vuln arch
+## lint runs the full static-analysis suite (golangci + gosec + govulncheck + arch
+## + hadolint + checkmake + markdownlint).
+lint: lint-golangci lint-gosec lint-vuln arch lint-hadolint lint-checkmake lint-markdownlint
 
 ## lint-golangci runs golangci-lint with the repo configuration.
 lint-golangci:
@@ -52,6 +60,23 @@ lint-vuln:
 ## arch runs the architecture dependency check.
 arch:
 	$(GO) run github.com/fe3dback/go-arch-lint@$(GOARCH_LINT_VERSION) check
+
+## lint-hadolint lints the Dockerfile (appspec C08; conditional on a Dockerfile existing).
+## Runs via a pinned hadolint Docker image; the base tag is already pinned (DL3006),
+## so the unpinned ca-certificates apk is a justified-ignored DL3018 (see Dockerfile).
+lint-hadolint:
+	docker run --rm -i hadolint/hadolint:v2.17.0 < Dockerfile
+
+## lint-checkmake validates the Makefile (appspec R10 make variant; conditional on a Makefile existing).
+## checkmake is go-run at a pinned version (matches lint-gosec/lint-vuln/arch);
+## config lives in checkmake.ini at the repo root.
+lint-checkmake:
+	$(GO) run github.com/checkmake/checkmake/cmd/checkmake@v0.3.2 Makefile
+
+## lint-markdownlint lints the repository's Markdown docs (conditional on .md files existing).
+## markdownlint-cli is npm-installed in CI at a pinned version; config in .markdownlint.json.
+lint-markdownlint:
+	markdownlint . --config .markdownlint.json
 
 ## build produces a unified dist/ artifact via goreleaser (snapshot by default;
 ## use `make build SNAPSHOT=false` for a real release).
